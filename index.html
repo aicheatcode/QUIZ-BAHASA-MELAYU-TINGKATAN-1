@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1e1e2e">
+<title>Kembara Bahasa Melayu Tingkatan 1</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1e1e2e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 12px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #fff;
+  }
+  #game-container {
+    position: relative;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 4px solid #313244;
+    width: min(800px, calc(100vw - 24px));
+    aspect-ratio: 16 / 9;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(to bottom, #74b9ff, #dff9fb);
+  }
+  #ui-bar {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #2d3436;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 8px 16px;
+    border-radius: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  }
+  #quiz-modal {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(30, 30, 46, 0.88);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .quiz-box {
+    background: #ffffff;
+    color: #2d3436;
+    padding: 25px;
+    border-radius: 16px;
+    max-width: 550px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    border: 4px solid #0984e3;
+  }
+  .quiz-topic {
+    display: inline-block;
+    background: #dfe6e9;
+    color: #0984e3;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 4px 12px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+  }
+  .quiz-question {
+    font-size: 19px;
+    font-weight: bold;
+    margin-bottom: 18px;
+    line-height: 1.4;
+  }
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .option-btn {
+    background: #74b9ff;
+    color: #2d3436;
+    border: none;
+    padding: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .option-btn:hover:not(:disabled), .option-btn:focus-visible {
+    background: #0984e3;
+    color: #fff;
+  }
+  .option-btn:disabled { cursor: default; opacity: .7; }
+  #quiz-feedback {
+    margin-top: 12px;
+    font-weight: bold;
+    min-height: 22px;
+    line-height: 1.4;
+  }
+  #controls-info {
+    margin-top: 14px;
+    font-size: 14px;
+    color: #cdd6f4;
+    background: #313244;
+    padding: 8px 18px;
+    border-radius: 8px;
+    text-align: center;
+    line-height: 1.8;
+  }
+  kbd {
+    background: #45475a;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: bold;
+    color: #f9e2af;
+  }
+  @media (max-width: 600px) {
+    #ui-bar { top: 7px; left: 7px; right: 7px; padding: 6px 9px; gap: 4px; font-size: clamp(9px, 2.4vw, 13px); }
+    #quiz-modal { padding: 10px; }
+    .quiz-box { padding: 16px; }
+    .quiz-question { font-size: clamp(15px, 4vw, 19px); margin-bottom: 12px; }
+    .option-btn { padding: 9px 6px; font-size: clamp(12px, 3.2vw, 15px); }
+    .quiz-options { gap: 7px; }
+    #controls-info { font-size: 12px; padding: 7px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="ui-bar">
+    <span>Tahap: <span id="level-display">1</span> / 3</span>
+    <span id="topic-display">Topik: Kata Nama</span>
+    <span>Markah: <span id="score-display">0</span></span>
+    <span>Nyawa: <span id="lives-display">3</span></span>
+  </div>
+
+  <div id="quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quiz-question-text">
+    <div class="quiz-box">
+      <div class="quiz-topic" id="quiz-topic-badge">Tatabahasa Tingkatan 1</div>
+      <div class="quiz-question" id="quiz-question-text">Soalan di sini...</div>
+      <div class="quiz-options" id="quiz-options-container"></div>
+      <div id="quiz-feedback" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas" width="800" height="450" aria-label="Permainan platform Kembara Bahasa Melayu"></canvas>
+</div>
+
+<div id="controls-info">
+  Kawalan: <kbd>A</kbd> / <kbd>◀</kbd> Kiri | <kbd>D</kbd> / <kbd>▶</kbd> Kanan |
+  <kbd>W</kbd> / <kbd>▲</kbd> / <kbd>Space</kbd> Lompat | <kbd>R</kbd> Ulang Semula
+</div>
+
+<script>
+'use strict';
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const levelEl = document.getElementById('level-display');
+const topicEl = document.getElementById('topic-display');
+const scoreEl = document.getElementById('score-display');
+const livesEl = document.getElementById('lives-display');
+const quizModal = document.getElementById('quiz-modal');
+const quizTopicBadge = document.getElementById('quiz-topic-badge');
+const quizQuestionText = document.getElementById('quiz-question-text');
+const quizOptionsContainer = document.getElementById('quiz-options-container');
+const quizFeedback = document.getElementById('quiz-feedback');
+
+let currentLevel = 0;
+let score = 0;
+let lives = 3;
+let gameState = 'PLAYING'; // PLAYING, QUIZ, WIN, GAMEOVER
+let frameCount = 0;
+let quizAnswered = false;
+const keys = Object.create(null);
+
+const player = {
+  x: 50, y: 300, w: 36, h: 46, vx: 0, vy: 0,
+  speed: 4.5, jumpForce: -11.5, gravity: 0.55,
+  grounded: false, facing: 1, walkCycle: 0
+};
+
+const levels = [
+  {
+    topic: 'Kata Nama', bgTop: '#74b9ff', bgBottom: '#dff9fb', startX: 50, startY: 320,
+    platforms: [
+      { x: 0, y: 400, w: 800, h: 50, type: 'ground' },
+      { x: 200, y: 310, w: 130, h: 20, type: 'wood' },
+      { x: 400, y: 240, w: 130, h: 20, type: 'wood' },
+      { x: 600, y: 170, w: 150, h: 20, type: 'wood' }
+    ],
+    coins: [
+      { x: 255, y: 275, collected: false },
+      { x: 455, y: 205, collected: false },
+      { x: 665, y: 135, collected: false }
+    ],
+    enemies: [{ x: 350, y: 370, w: 32, h: 30, vx: 2, minX: 250, maxX: 550 }],
+    goal: { x: 700, y: 110, w: 35, h: 60 },
+    quiz: {
+      question: 'Manakah antara berikut merupakan Kata Nama Khas yang dieja dengan betul?',
+      options: ['sungai pahang', 'Si Tompok', 'Proton saga', 'hari raya'],
+      answer: 1,
+      explanation: 'Kata Nama Khas dimulakan dengan huruf besar pada nama khas. “Si Tompok” dieja dengan betul.'
+    }
+  },
+  {
+    topic: 'Kata Adjektif', bgTop: '#fdcb6e', bgBottom: '#ffeaa7', startX: 40, startY: 320,
+    platforms: [
+      { x: 0, y: 400, w: 220, h: 50, type: 'ground' },
+      { x: 280, y: 340, w: 120, h: 20, type: 'wood' },
+      { x: 460, y: 270, w: 120, h: 20, type: 'wood' },
+      { x: 260, y: 190, w: 120, h: 20, type: 'wood' },
+      { x: 480, y: 130, w: 280, h: 20, type: 'wood' }
+    ],
+    coins: [
+      { x: 330, y: 305, collected: false },
+      { x: 510, y: 235, collected: false },
+      { x: 310, y: 155, collected: false },
+      { x: 580, y: 95, collected: false }
+    ],
+    enemies: [{ x: 500, y: 100, w: 32, h: 30, vx: 2.3, minX: 485, maxX: 650 }],
+    goal: { x: 710, y: 70, w: 35, h: 60 },
+    quiz: {
+      question: 'Air sungai di kawasan perkelahan itu sangat ______ sehingga menampakkan ikan-ikan kecil.',
+      options: ['jernih', 'keruh', 'deras', 'cetek'],
+      answer: 0,
+      explanation: '“Jernih” ialah kata adjektif yang bermaksud bersih dan mudah dilihat melaluinya.'
+    }
+  },
+  {
+    topic: 'Peribahasa', bgTop: '#a29bfe', bgBottom: '#dfe6e9', startX: 30, startY: 320,
+    platforms: [
+      { x: 0, y: 400, w: 150, h: 50, type: 'ground' },
+      { x: 210, y: 350, w: 90, h: 20, type: 'wood' },
+      { x: 360, y: 290, w: 90, h: 20, type: 'wood' },
+      { x: 510, y: 230, w: 90, h: 20, type: 'wood' },
+      { x: 330, y: 150, w: 110, h: 20, type: 'wood' },
+      { x: 120, y: 110, w: 140, h: 20, type: 'wood' },
+      { x: 640, y: 380, w: 160, h: 70, type: 'ground' }
+    ],
+    coins: [
+      { x: 245, y: 315, collected: false },
+      { x: 395, y: 255, collected: false },
+      { x: 545, y: 195, collected: false },
+      { x: 375, y: 115, collected: false },
+      { x: 700, y: 345, collected: false }
+    ],
+    enemies: [
+      { x: 650, y: 350, w: 32, h: 30, vx: 2.2, minX: 640, maxX: 765 },
+      { x: 130, y: 80, w: 32, h: 30, vx: 1.8, minX: 120, maxX: 225 }
+    ],
+    goal: { x: 140, y: 50, w: 35, h: 60 },
+    quiz: {
+      question: 'Apakah maksud peribahasa “bagai aur dengan tebing”?',
+      options: [
+        'Sikap mementingkan diri sendiri',
+        'Hubungan yang saling membantu',
+        'Orang yang suka bercakap besar',
+        'Melakukan kerja yang sia-sia'
+      ],
+      answer: 1,
+      explanation: '“Bagai aur dengan tebing” bermaksud saling membantu antara satu sama lain.'
+    }
+  }
+];
+
+// Simpan kedudukan asal musuh supaya tahap boleh dimulakan semula dengan betul.
+levels.forEach(level => level.enemies.forEach(enemy => {
+  enemy.startX = enemy.x;
+  enemy.startVx = enemy.vx;
+}));
+
+function loadLevel(index) {
+  const level = levels[index];
+  player.x = level.startX;
+  player.y = level.startY;
+  player.vx = 0;
+  player.vy = 0;
+  player.grounded = false;
+  player.walkCycle = 0;
+  level.coins.forEach(coin => coin.collected = false);
+  level.enemies.forEach(enemy => {
+    enemy.x = enemy.startX;
+    enemy.vx = enemy.startVx;
+  });
+  canvas.style.background = `linear-gradient(to bottom, ${level.bgTop}, ${level.bgBottom})`;
+  levelEl.textContent = index + 1;
+  topicEl.textContent = `Topik: ${level.topic}`;
+}
+
+function resetFullGame() {
+  currentLevel = 0;
+  score = 0;
+  lives = 3;
+  gameState = 'PLAYING';
+  quizAnswered = false;
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+  quizModal.style.display = 'none';
+  quizOptionsContainer.replaceChildren();
+  loadLevel(0);
+}
+
+function loseLife() {
+  lives--;
+  livesEl.textContent = lives;
+  if (lives <= 0) {
+    lives = 0;
+    livesEl.textContent = lives;
+    gameState = 'GAMEOVER';
+  } else {
+    loadLevel(currentLevel);
+  }
+}
+
+function openLevelQuiz() {
+  if (gameState !== 'PLAYING') return;
+  gameState = 'QUIZ';
+  quizAnswered = false;
+  const level = levels[currentLevel];
+  const quiz = level.quiz;
+
+  quizTopicBadge.textContent = `Cabaran Tahap ${currentLevel + 1}: ${level.topic}`;
+  quizQuestionText.textContent = quiz.question;
+  quizFeedback.textContent = '';
+  quizOptionsContainer.replaceChildren();
+
+  quiz.options.forEach((option, index) => {
+    const button = document.createElement('button');
+    button.className = 'option-btn';
+    button.type = 'button';
+    button.textContent = option;
+    button.addEventListener('click', () => checkAnswer(index));
+    quizOptionsContainer.appendChild(button);
+  });
+  quizOptionsContainer.querySelector('button')?.focus();
+}
+
+function checkAnswer(selectedIndex) {
+  if (gameState !== 'QUIZ' || quizAnswered) return;
+
+  const level = levels[currentLevel];
+  const quiz = level.quiz;
+  if (selectedIndex === quiz.answer) {
+    quizAnswered = true;
+    quizFeedback.style.color = '#00b894';
+    quizFeedback.textContent = `Tahniah! Jawapan tepat (+50 markah). ${quiz.explanation}`;
+    score += 50;
+    scoreEl.textContent = score;
+    [...quizOptionsContainer.querySelectorAll('button')].forEach(button => button.disabled = true);
+
+    window.setTimeout(() => {
+      quizModal.style.display = 'none';
+      currentLevel++;
+      if (currentLevel >= levels.length) {
+        gameState = 'WIN';
+      } else {
+        gameState = 'PLAYING';
+        loadLevel(currentLevel);
+      }
+    }, 1800);
+  } else {
+    quizFeedback.style.color = '#d63031';
+    quizFeedback.textContent = 'Kurang tepat! Cuba pilih jawapan yang lain.';
+    score = Math.max(0, score - 10);
+    scoreEl.textContent = score;
+  }
+}
+
+function drawCartoonPlayer(p) {
+  ctx.save();
+  ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+  ctx.scale(p.facing, 1);
+  const legSwing = p.grounded && Math.abs(p.vx) > 0.2 ? Math.sin(p.walkCycle) * 7 : 0;
+
+  ctx.fillStyle = '#006266';
+  ctx.beginPath();
+  ctx.roundRect(-10 + legSwing, 10, 7, 13, 3);
+  ctx.roundRect(3 - legSwing, 10, 7, 13, 3);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(-13, -6, 26, 20, 6);
+  ctx.fill();
+  ctx.strokeStyle = '#2d3436';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#d63031';
+  ctx.fillRect(2, -4, 4, 13);
+
+  ctx.fillStyle = '#ffeaa7';
+  ctx.beginPath();
+  ctx.arc(0, -14, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#2d3436';
+  ctx.stroke();
+
+  ctx.fillStyle = '#2d3436';
+  ctx.beginPath();
+  ctx.arc(0, -17, 15, Math.PI, 0);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(7, -13, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(8.5, -13, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(6, -8, 4, 0.1 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawEnemy(enemy) {
+  ctx.save();
+  ctx.fillStyle = '#6c5ce7';
+  ctx.beginPath();
+  ctx.arc(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2 + 3, enemy.w / 2, Math.PI, 0);
+  ctx.lineTo(enemy.x + enemy.w, enemy.y + enemy.h);
+  ctx.lineTo(enemy.x, enemy.y + enemy.h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(enemy.x + 10, enemy.y + 16, 4, 0, Math.PI * 2);
+  ctx.arc(enemy.x + 22, enemy.y + 16, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d63031';
+  ctx.beginPath();
+  ctx.arc(enemy.x + 10, enemy.y + 16, 2, 0, Math.PI * 2);
+  ctx.arc(enemy.x + 22, enemy.y + 16, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCoin(coin) {
+  if (coin.collected) return;
+  const bounce = Math.sin(frameCount * 0.1) * 3;
+  ctx.fillStyle = '#fdcb6e';
+  ctx.strokeStyle = '#e17055';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(coin.x + 10, coin.y + 10 + bounce, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#2d3436';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText('BM', coin.x + 2, coin.y + 14 + bounce);
+}
+
+function drawGoal(goal) {
+  ctx.fillStyle = '#636e72';
+  ctx.fillRect(goal.x + 5, goal.y, 5, goal.h);
+  const wave = Math.sin(frameCount * 0.15) * 3;
+  ctx.fillStyle = '#00b894';
+  ctx.beginPath();
+  ctx.moveTo(goal.x + 10, goal.y);
+  ctx.lineTo(goal.x + 42, goal.y + 12 + wave);
+  ctx.lineTo(goal.x + 10, goal.y + 25);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function update() {
+  if (gameState !== 'PLAYING') return;
+  frameCount++;
+  const level = levels[currentLevel];
+
+  if (keys.ArrowLeft || keys.KeyA) {
+    player.vx = -player.speed;
+    player.facing = -1;
+    player.walkCycle += 0.25;
+  } else if (keys.ArrowRight || keys.KeyD) {
+    player.vx = player.speed;
+    player.facing = 1;
+    player.walkCycle += 0.25;
+  } else {
+    player.vx = 0;
+    player.walkCycle = 0;
+  }
+
+  if ((keys.ArrowUp || keys.KeyW || keys.Space) && player.grounded) {
+    player.vy = player.jumpForce;
+    player.grounded = false;
+  }
+
+  player.vy += player.gravity;
+  player.x += player.vx;
+  player.y += player.vy;
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+  if (player.y > canvas.height) {
+    loseLife();
+    return;
+  }
+
+  player.grounded = false;
+  for (const platform of level.platforms) {
+    if (
+      player.x < platform.x + platform.w &&
+      player.x + player.w > platform.x &&
+      player.y + player.h > platform.y &&
+      player.y + player.h - player.vy <= platform.y + 10 &&
+      player.vy >= 0
+    ) {
+      player.y = platform.y - player.h;
+      player.vy = 0;
+      player.grounded = true;
+    }
+  }
+
+  for (const coin of level.coins) {
+    if (!coin.collected && player.x < coin.x + 20 && player.x + player.w > coin.x &&
+        player.y < coin.y + 20 && player.y + player.h > coin.y) {
+      coin.collected = true;
+      score += 10;
+      scoreEl.textContent = score;
+    }
+  }
+
+  for (const enemy of level.enemies) {
+    if (enemy.x < 0) continue;
+    enemy.x += enemy.vx;
+    if (enemy.x <= enemy.minX || enemy.x + enemy.w >= enemy.maxX) enemy.vx *= -1;
+
+    if (player.x < enemy.x + enemy.w - 4 && player.x + player.w > enemy.x + 4 &&
+        player.y < enemy.y + enemy.h - 4 && player.y + player.h > enemy.y + 4) {
+      if (player.vy > 0 && player.y + player.h - player.vy <= enemy.y + 12) {
+        player.vy = -8;
+        enemy.x = -999;
+        score += 20;
+        scoreEl.textContent = score;
+      } else {
+        loseLife();
+        return;
+      }
+    }
+  }
+
+  const goal = level.goal;
+  if (player.x < goal.x + goal.w && player.x + player.w > goal.x &&
+      player.y < goal.y + goal.h && player.y + player.h > goal.y) {
+    openLevelQuiz();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Awan kartun
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.beginPath();
+  ctx.arc(150, 80, 25, 0, Math.PI * 2);
+  ctx.arc(180, 75, 30, 0, Math.PI * 2);
+  ctx.arc(210, 82, 22, 0, Math.PI * 2);
+  ctx.arc(580, 65, 25, 0, Math.PI * 2);
+  ctx.arc(610, 60, 32, 0, Math.PI * 2);
+  ctx.arc(640, 68, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  const level = levels[Math.min(currentLevel, levels.length - 1)];
+  for (const platform of level.platforms) {
+    if (platform.type === 'ground') {
+      ctx.fillStyle = '#00b894';
+      ctx.fillRect(platform.x, platform.y, platform.w, 12);
+      ctx.fillStyle = '#834c24';
+      ctx.fillRect(platform.x, platform.y + 12, platform.w, platform.h - 12);
+    } else {
+      ctx.fillStyle = '#e17055';
+      ctx.beginPath();
+      ctx.roundRect(platform.x, platform.y, platform.w, platform.h, 6);
+      ctx.fill();
+    }
+  }
+
+  level.coins.forEach(drawCoin);
+  level.enemies.forEach(enemy => { if (enemy.x >= 0) drawEnemy(enemy); });
+  drawGoal(level.goal);
+  drawCartoonPlayer(player);
+
+  if (gameState === 'WIN' || gameState === 'GAMEOVER') {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = gameState === 'WIN' ? '#55efc4' : '#ff7675';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(gameState === 'WIN' ? 'TAHNIAH! ANDA CEMERLANG BM!' : 'TAMAT PERMAINAN!', canvas.width / 2, canvas.height / 2 - 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(`Jumlah Markah Terkumpul: ${score}`, canvas.width / 2, canvas.height / 2 + 25);
+    ctx.font = '18px sans-serif';
+    ctx.fillStyle = '#ffeaa7';
+    ctx.fillText('Tekan kekunci [R] untuk bermain semula', canvas.width / 2, canvas.height / 2 + 65);
+    ctx.textAlign = 'left';
+  }
+}
+
+window.addEventListener('keydown', event => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(event.code)) event.preventDefault();
+  keys[event.code] = true;
+  if (event.code === 'KeyR' && (gameState === 'WIN' || gameState === 'GAMEOVER')) resetFullGame();
+});
+window.addEventListener('keyup', event => { keys[event.code] = false; });
+window.addEventListener('blur', () => { Object.keys(keys).forEach(key => keys[key] = false); });
+
+function gameLoop() {
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+loadLevel(0);
+gameLoop();
+</script>
+</body>
+</html>
